@@ -1,5 +1,6 @@
 import argparse
 import csv
+import io
 import os
 import sys
 from datetime import datetime
@@ -26,7 +27,16 @@ def parse_user_roles(values: list[str]) -> dict[int, str]:
 def format_event_timestamp(value: datetime, timezone: ZoneInfo) -> str:
     if value.tzinfo is not None:
         raise ValueError("Expected Cattr's timezone-naive MySQL DATETIME value")
-    return value.replace(tzinfo=timezone).isoformat(sep=" ", timespec="seconds")
+    return value.replace(tzinfo=timezone).isoformat(sep="T", timespec="seconds")
+
+
+def serialize_event_rows(events: list[dict[str, str]]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=CSV_COLUMNS)
+    writer.writeheader()
+    writer.writerows(events)
+    return output.getvalue()
+
 
 def write_event_log(events: list[dict[str, str]], output_base: Path) -> Path:
     output_base.parent.mkdir(parents=True, exist_ok=True)
@@ -37,9 +47,7 @@ def write_event_log(events: list[dict[str, str]], output_base: Path) -> Path:
         )
         try:
             with output_path.open("x", newline="", encoding="utf-8") as csv_file:
-                writer = csv.DictWriter(csv_file, fieldnames=CSV_COLUMNS)
-                writer.writeheader()
-                writer.writerows(events)
+                csv_file.write(serialize_event_rows(events))
             return output_path
         except FileExistsError:
             sequence += 1
@@ -67,7 +75,6 @@ def build_event_rows(
                 "Case_Id": record["project_name"],
                 "Activity": record["task_name"],
                 "Timestamp": format_event_timestamp(record["end_at"], timezone),
-                
                 "Role": user_roles[record["user_id"]],
             }
         )
@@ -115,8 +122,12 @@ def create_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def query_records(connection, project_names: list[str]) -> list[dict]:
+def query_records(
+    connection, project_names: list[str], limit: int | None = None
+) -> list[dict]:
     placeholders = ", ".join(["%s"] * len(project_names))
+    limit_clause = " LIMIT %s" if limit is not None else ""
+    parameters = project_names + ([limit] if limit is not None else [])
     with connection.cursor(dictionary=True) as cursor:
         cursor.execute(
             f"""
@@ -128,13 +139,16 @@ def query_records(connection, project_names: list[str]) -> list[dict]:
             JOIN projects AS p ON p.id = t.project_id
             JOIN users AS u ON u.id = ti.user_id
             WHERE ti.deleted_at IS NULL
+              AND ti.start_at IS NOT NULL
+              AND ti.end_at IS NOT NULL
               AND t.deleted_at IS NULL
               AND p.deleted_at IS NULL
               AND u.deleted_at IS NULL
               AND p.name IN ({placeholders})
             ORDER BY p.id, ti.end_at, ti.id
+            {limit_clause}
             """,
-            project_names,
+            parameters,
         )
         return cursor.fetchall()
 
@@ -150,6 +164,8 @@ def list_project_users(connection, project_names: list[str]) -> list[dict]:
             JOIN projects AS p ON p.id = t.project_id
             JOIN users AS u ON u.id = ti.user_id
             WHERE ti.deleted_at IS NULL
+              AND ti.start_at IS NOT NULL
+              AND ti.end_at IS NOT NULL
               AND t.deleted_at IS NULL
               AND p.deleted_at IS NULL
               AND u.deleted_at IS NULL

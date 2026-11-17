@@ -1,7 +1,22 @@
 # Cattr Installation
 Cattr is deployed with Docker Compose using the official Cattr server image and a Percona MySQL database.
 
+## Use Cattr from the BPM app
+
+The BPM app can connect to this database directly from its **Generate CSV**
+page; no export file is needed for that workflow. Start this Compose stack
+first, then start the app's Compose stack from the repository root. The Cattr
+database is attached to the private `bpm-cattr` network, but its port is not
+published to the host. Configure a read-only Cattr database user and set
+`CATTR_DB_USER` and `CATTR_DB_PASSWORD` in the repository-root `.env` file.
+See the root [README](../README.md#configure-cattr-database-access) for the
+account setup and in-app workflow.
+
 ## Exporting events for process mining
+
+The CLI exporter below is an optional alternative for users who explicitly
+want a numbered CSV snapshot under `server/exports`. The in-app workflow does
+not use this file exporter.
 
 Export or transform Cattr time entries into a CSV with one row per completed
 process activity and these columns:

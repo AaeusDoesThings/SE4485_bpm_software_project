@@ -13,10 +13,18 @@ services:
       BPM_DB_NAME: bpm
       BPM_DB_USER: bpm_app
       BPM_DB_PASSWORD: "${BPM_DB_PASSWORD:-bpm_local_only}"
+      CATTR_DB_HOST: cattr-db
+      CATTR_DB_PORT: "3306"
+      CATTR_DB_NAME: cattr
+      CATTR_DB_USER: "${CATTR_DB_USER:-cattr}"
+      CATTR_DB_PASSWORD: "${CATTR_DB_PASSWORD:-}"
     ports:
       - "8000:8000"
     volumes:
       - ./server:/app
+    networks:
+      - default
+      - cattr-integration
     restart: always
 
   frontend:
@@ -51,3 +59,8 @@ services:
 
 volumes:
   bpm_database:
+
+networks:
+  cattr-integration:
+    name: bpm-cattr
+    external: true

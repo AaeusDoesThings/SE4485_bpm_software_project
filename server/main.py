@@ -33,6 +33,16 @@ from event_log_store import (
     parse_event_log_csv,
     store_event_log,
 )
+from cattr_source import (
+    CattrEventLogRequest,
+    CattrProjectSelection,
+    CattrSourceDataError,
+    CattrSourceUnavailable,
+    generate_cattr_event_log_csv,
+    list_cattr_projects,
+    list_cattr_users,
+    preview_cattr_event_log,
+)
 import mysql.connector
 
 from os import listdir
@@ -166,6 +176,79 @@ async def import_event_log(file: UploadFile = File(...)):
   return {
     "id": event_log_id,
     "name": file.filename or "uploaded.csv",
+    "event_count": len(events),
+  }
+
+
+@app.get("/cattr/projects")
+def read_cattr_projects():
+  try:
+    return {"projects": [{"name": name} for name in list_cattr_projects()]}
+  except CattrSourceUnavailable as error:
+    raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/cattr/users")
+def read_cattr_project_users(selection: CattrProjectSelection):
+  try:
+    return {"users": list_cattr_users(selection.project_names)}
+  except CattrSourceDataError as error:
+    raise HTTPException(status_code=400, detail=str(error)) from error
+  except CattrSourceUnavailable as error:
+    raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/cattr/preview")
+def preview_cattr_events(selection: CattrEventLogRequest):
+  try:
+    events, has_more = preview_cattr_event_log(selection)
+  except CattrSourceDataError as error:
+    raise HTTPException(status_code=400, detail=str(error)) from error
+  except CattrSourceUnavailable as error:
+    raise HTTPException(status_code=503, detail=str(error)) from error
+
+  return {
+    "events": [
+      {
+        "Case_ID": event["case_id"],
+        "Activity": event["activity"],
+        "Timestamp": event["timestamp_original"],
+        "Role": event["role"],
+      }
+      for event in events
+    ],
+    "has_more": has_more,
+  }
+
+
+@app.post("/cattr/import", status_code=status.HTTP_201_CREATED)
+def import_cattr_events(selection: CattrEventLogRequest):
+  try:
+    events = generate_cattr_event_log_csv(selection)
+  except CattrSourceDataError as error:
+    raise HTTPException(status_code=400, detail=str(error)) from error
+  except CattrSourceUnavailable as error:
+    raise HTTPException(status_code=503, detail=str(error)) from error
+
+  try:
+    connection = connect_to_event_log_store()
+    try:
+      event_log_id = store_event_log(
+        connection,
+        "cattr_event_log.csv",
+        events,
+      )
+    finally:
+      connection.close()
+  except mysql.connector.Error as error:
+    raise HTTPException(
+      status_code=503,
+      detail="Unable to save the generated Cattr event log",
+    ) from error
+
+  return {
+    "id": event_log_id,
+    "name": "cattr_event_log.csv",
     "event_count": len(events),
   }
 

@@ -49,6 +49,11 @@ services:
       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
       timeout: 20s
       retries: 10
+    networks:
+      default: {}
+      cattr-integration:
+        aliases:
+          - cattr-db
 
   event-log-exporter:
     profiles:
@@ -71,3 +76,7 @@ services:
 volumes:
   backend_storage:
   database:
+
+networks:
+  cattr-integration:
+    name: bpm-cattr
