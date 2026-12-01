@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { Entry } from "../event-logs/columns"
-
-const API_BASE = "http://127.0.0.1:8000"
+import { API_BASE, apiErrorMessage } from "../lib/api"
 
 export type SavedEventLog = {
   id: number
@@ -17,15 +16,6 @@ type ImportedEventLog = {
   id: number
 }
 
-async function responseError(response: Response): Promise<string> {
-  try {
-    const body: { detail?: string } = await response.json()
-    return body.detail ?? `Request failed with status ${response.status}`
-  } catch {
-    return `Request failed with status ${response.status}`
-  }
-}
-
 export const useProcessFile = () => {
   const [eventLogData, setEventLogData] = useState<Entry[]>([])
   const [bpmnXml, setBpmnXml] = useState<string>()
@@ -35,7 +25,7 @@ export const useProcessFile = () => {
 
   const refreshSavedEventLogs = useCallback(async () => {
     const response = await fetch(`${API_BASE}/event-logs`)
-    if (!response.ok) throw new Error(await responseError(response))
+    if (!response.ok) throw new Error(await apiErrorMessage(response))
     setSavedEventLogs(await response.json() as SavedEventLog[])
   }, [])
 
@@ -44,7 +34,7 @@ export const useProcessFile = () => {
     const loadSavedEventLogs = async () => {
       try {
         const response = await fetch(`${API_BASE}/event-logs`)
-        if (!response.ok) throw new Error(await responseError(response))
+        if (!response.ok) throw new Error(await apiErrorMessage(response))
         const logs = await response.json() as SavedEventLog[]
         if (active) setSavedEventLogs(logs)
       } catch (loadError) {
@@ -68,8 +58,8 @@ export const useProcessFile = () => {
         fetch(`${API_BASE}/event-logs/${id}/events`),
         fetch(`${API_BASE}/event-logs/${id}/diagram`),
       ])
-      if (!eventsResponse.ok) throw new Error(await responseError(eventsResponse))
-      if (!diagramResponse.ok) throw new Error(await responseError(diagramResponse))
+      if (!eventsResponse.ok) throw new Error(await apiErrorMessage(eventsResponse))
+      if (!diagramResponse.ok) throw new Error(await apiErrorMessage(diagramResponse))
 
       setEventLogData(await eventsResponse.json() as Entry[])
       setBpmnXml(await diagramResponse.text())
@@ -97,7 +87,7 @@ export const useProcessFile = () => {
         method: "POST",
         body: formData,
       })
-      if (!response.ok) throw new Error(await responseError(response))
+      if (!response.ok) throw new Error(await apiErrorMessage(response))
       const importedLog = await response.json() as ImportedEventLog
       await refreshSavedEventLogs()
 
@@ -105,8 +95,8 @@ export const useProcessFile = () => {
         fetch(`${API_BASE}/event-logs/${importedLog.id}/events`),
         fetch(`${API_BASE}/event-logs/${importedLog.id}/diagram`),
       ])
-      if (!eventsResponse.ok) throw new Error(await responseError(eventsResponse))
-      if (!diagramResponse.ok) throw new Error(await responseError(diagramResponse))
+      if (!eventsResponse.ok) throw new Error(await apiErrorMessage(eventsResponse))
+      if (!diagramResponse.ok) throw new Error(await apiErrorMessage(diagramResponse))
       setEventLogData(await eventsResponse.json() as Entry[])
       setBpmnXml(await diagramResponse.text())
       return true
@@ -126,5 +116,6 @@ export const useProcessFile = () => {
     isLoading,
     processFile,
     loadSavedEventLog,
+    refreshSavedEventLogs,
   }
 }

@@ -14,6 +14,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: "${APP_KEY:?Set APP_KEY in .env}"
+      REVERB_APP_SECRET: "${REVERB_APP_SECRET:?Set REVERB_APP_SECRET in .env}"
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: "3306"
@@ -25,7 +26,7 @@ services:
       APP_ADMIN_PASSWORD: "${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}"
       APP_ADMIN_NAME: "${APP_ADMIN_NAME:-Admin}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090 || exit 1"]
+      test: [ "CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090 || exit 1" ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -46,9 +47,14 @@ services:
     volumes:
       - database:/var/lib/mysql
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      test: [ 'CMD', 'mysqladmin', 'ping', '-h', 'localhost' ]
       timeout: 20s
       retries: 10
+    networks:
+      default: {}
+      cattr-integration:
+        aliases:
+          - cattr-db
 
   event-log-exporter:
     profiles:
@@ -71,3 +77,7 @@ services:
 volumes:
   backend_storage:
   database:
+
+networks:
+  cattr-integration:
+    name: bpm-cattr

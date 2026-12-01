@@ -11,9 +11,10 @@ import UploadSection from "./sections/UploadSection"
 import EventLogSection from "./sections/EventLogSection"
 import BpmnSection from "./sections/BpmnSection"
 import OverviewSection from "./sections/OverviewSection"
+import GenerateCsvSection from "./sections/GenerateCsvSection"
 import styles from "./ClientPage.module.css"
 
-type Section = "overview" | "eventlog" | "bpmn"
+type Section = "overview" | "eventlog" | "bpmn" | "generateCsv"
 
 export default function ClientPage() {
   const {
@@ -24,6 +25,7 @@ export default function ClientPage() {
     isLoading,
     processFile,
     loadSavedEventLog,
+    refreshSavedEventLogs,
   } = useProcessFile()
   const [activeSection, setActiveSection] = useState<Section>("overview")
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -47,6 +49,16 @@ export default function ClientPage() {
       return true
     }
     return false
+  }
+
+  const handleCattrImportComplete = async (id: number) => {
+    if (!(await loadSavedEventLog(id))) {
+      throw new Error(
+        "The event log was imported, but the app could not load its preview."
+      )
+    }
+    await refreshSavedEventLogs()
+    setActiveSection("bpmn")
   }
 
   return (
@@ -116,6 +128,24 @@ export default function ClientPage() {
               <path d="M3 12h10" />
             </svg>
             {!sidebarCollapsed && <span>Upload event log</span>}
+          </button>
+
+          <button
+            className={`${styles.sidebarItem} ${activeSection === "generateCsv" ? styles.sidebarItemActive : ""}`}
+            onClick={() => setActiveSection("generateCsv")}
+            title="Generate CSV"
+          >
+            <svg
+              className={styles.sidebarIcon}
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <ellipse cx="8" cy="3.5" rx="5" ry="2" />
+              <path d="M3 3.5v9c0 1.1 2.2 2 5 2s5-.9 5-2v-9M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" />
+            </svg>
+            {!sidebarCollapsed && <span>Generate CSV</span>}
           </button>
 
           <button
@@ -203,6 +233,13 @@ export default function ClientPage() {
               data={eventLogData}
               columns={columns}
               viewerRef={viewerRef}
+            />
+          </div>
+          <div
+            className={`${styles.page} ${activeSection === "generateCsv" ? styles.pageActive : ""}`}
+          >
+            <GenerateCsvSection
+              onImportComplete={handleCattrImportComplete}
             />
           </div>
         </main>
