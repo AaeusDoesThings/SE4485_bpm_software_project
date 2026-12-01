@@ -256,9 +256,10 @@ export default function GenerateCsvSection({
                           className={styles.input}
                           value={userRoles[user.id] ?? ""}
                           onChange={(event) => {
+                            const role = event.currentTarget.value
                             setUserRoles((current) => ({
                               ...current,
-                              [user.id]: event.currentTarget.value,
+                              [user.id]: role,
                             }))
                             setPreview(undefined)
                             setError(undefined)
